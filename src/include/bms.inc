@@ -14,6 +14,12 @@
 ; Warning low byte must be equal to 00 always, because we check against zero offset to compute set and bank, others values add bugs
 .define BMS_MAX_SIZE_PER_BANK $3F00 ; 16K - 32 bytes for the bank header and signature and others bytes reserved fir bms 
 
+.define BMS_OFFSET_STRUCT_STORE_INTO_BANK $3F00 ; Offset of the bms_struct in the bank
+
+.define BMS_OFFSET_SIGNATURE  $3FE0 ; Offset of the signature in the bank
+
+.define BANK_SIGNATURE_PTR_OFFSET $fff8 ; Offset of the bank signature pointer in the bank header
+
 BMS_VERSION:
     .asciiz "2025.4"
 
@@ -59,6 +65,7 @@ BMS_VERSION:
 .if     .sizeof(bms_struct) > 255
   .error  "bms_struct size is greater than 255. It's impossible because code does not handle a struct greater than 255"
 .endif
+
 
 libzp := $D0
 

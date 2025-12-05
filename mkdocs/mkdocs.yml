@@ -1,4 +1,4 @@
-site_name: bmslib v2025.4 DOCUMENTATION
+site_name: bmslib v2026.1 DOCUMENTATION
 
 site_dir: ../docs/
 
@@ -55,6 +55,31 @@ theme:
 
 nav:
     - index.md
+    - 2026.1 Version:
+        - home: 2026.1/index.md
+        - C Language:
+            - void *bms_create(): 2026.1/_bms_create.md
+            - bms_free(): 2026.1/_bms_free.md
+            - bms_seek(): 2026.1/_bms_seek.md
+            - bms_read_write(): 2026.1/_bms_read_write.md
+            - bms_error(): 2026.1/_bms_error.md
+            - bms_version(): 2026.1/_bms_version.md
+            - bms_set_name(): 2026.1/_bms_set_name.md
+            - bms_open(): 2026.1/_bms_open.md
+            - bms_execute(): 2026.1/_bms_execute.md
+        - Assembly language:
+            - bms_create: 2026.1/bms_create.md
+            - bms_free: 2026.1/bms_free.md
+            - bms_seek: 2026.1/bms_seek.md
+            - bms_read_write: 2026.1/bms_read_write.md
+            - bms_error: 2026.1/bms_error.md
+            - bms_version: 2026.1/bms_version.md
+            - bms_set_name: 2026.1/bms_set_name.md
+            - bms_open: 2026.1/bms_version.md
+            - bms_execute: 2026.1/bms_execute.md
+        - Examples:
+            - create_free: 2026.1/example_create_free.md
+            - open existing bms bank: 2026.1/example_open_set.md
     - 2025.4 Version:
         - home: 2025.4/index.md
         - C Language:
@@ -72,7 +97,7 @@ nav:
             - bms_error: 2025.4/bms_error.md
             - bms_version: 2025.4/bms_version.md
         - Examples:
-            - create_free: example_create_free.md
+            - create_free: 2025.4/example_create_free.md
     - 2025.3 Version:
         - home: 2025.3/index.md
         - C Language:
@@ -90,7 +115,7 @@ nav:
             - bms_error: 2025.3/bms_error.md
             - bms_version: 2025.3/bms_version.md
         - Examples:
-            - create_free: example_create_free.md
+            - create_free: 2025.3/example_create_free.md
 
 # extra_css:
 #     - stylesheets/extra.css

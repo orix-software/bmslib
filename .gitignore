@@ -1,5 +1,2 @@
-bpmtmp/
-build
-orixlibs
-*.o
-*.lib
+bpmtmp/*
+build/*

@@ -36,7 +36,7 @@ struct bms_struct {
 
 typedef struct bms_struct bms;
 
-bms *bms_create(off_t length, unsigned char flags);
+bms *bms_create(off_t  size, unsigned char flags);
 
 void bms_free(bms *bms);
 
@@ -46,4 +46,8 @@ unsigned int bms_read_write(bms *bms, unsigned int length, void *data, unsigned 
 unsigned char bms_error();
 unsigned char bms_version();
 
+// Since bmslib v2026.1
+void bms_set_name(bms *bms, const char *name);
+bms *bms_open(char *name);
+void bms_execute(bms *bms, unsigned int offset);
 

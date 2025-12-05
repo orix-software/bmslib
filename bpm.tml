@@ -4,7 +4,7 @@ path_bmslib = "tests/bms.c"
 
 [package]
 name = "bmslib"
-version = "2025.4"
+version = "2026.1"
 authors = [ "jede",]
 license = ""
 edition = "2018"
@@ -32,9 +32,11 @@ md2hlp = "yes"
 enable_publish = "True"
 enable_build = "True"
 rom_compatible = "False"
+lib = "True"
+web_doc_command = "mkdocs build"
 
 [dependencies]
-orixsdk = "2023.3"
+
 
 [dynamiclibs]
 

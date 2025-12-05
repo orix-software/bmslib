@@ -18,6 +18,9 @@ manage only 1 bank
 * unsigned int bms_read_write(bms *bms, unsigned int length, void *data, unsigned char mode);
 * unsigned char bms_error();
 * unsigned char bms_version();
+* void bms_set_name(bms *bms, const char *name);
+* bms *bms_open(char *name);
+* void bms_execute(bms *bms, unsigned int offset);
 
 ### Usage in assembly language
 
@@ -27,9 +30,10 @@ manage only 1 bank
 * bms_read_write
 * bms_error
 * bms_version
+* bms_set_name
+* bms_open
+* bms_execute
 
 ## Extras
 
 use [bpm](https://github.com/orix-software/bpm) to build
-
-![Arrays](mkdocs/docs/imgs/arrays.png)

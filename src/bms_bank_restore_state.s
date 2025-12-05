@@ -6,14 +6,14 @@
     ;;@modifyMEM_RESB
     ;;@modifyMEM_TR0
 
-    ldx     RESB
+    ldx     HRS1
     stx     $321
 
-    ldx     RESB + 1
+    ldx     HRS1 + 1
     stx     $343
 
     ldx     TR0
-    stx     $342
+    stx     HRS2
 
     cli
     rts

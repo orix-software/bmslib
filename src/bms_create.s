@@ -45,7 +45,7 @@
 
     bms_flags  := TR0   ; One byte
     bms_length := RESB  ; RESB
-    bms_ptr    := TR6 ; 2 bytes (and TR7)
+    bms_ptr    := HRS3 ; 2 bytes (and TR7)
     bms_tmp1   := RES ; One byte
     bms_tmp2   := RES + 1 ; One byte
     bms_tmp3   := TR1
@@ -92,6 +92,7 @@
     ; A flags
     ; X (low) and Y (high) : length
     ; Malloc uses TR7 only
+    ; $d0E2
     malloc #.sizeof(bms_struct) ; Allocate memory for the bms_struct structure (xmalloc uses TR6 & TR7)
 
     cmp     #$00
@@ -103,6 +104,7 @@
     rts
 
 @not_null:
+
     sta     bms_ptr     ; Store the pointer to the allocated memory in tmp_ptr
     sty     bms_ptr + 1 ; Store the pointer to the allocated memory in tmp_ptr+1
 
@@ -173,6 +175,7 @@
 
     ldy     #bms_struct::set
     lda     (bms_ptr),y
+
     ldy     #bms_struct::current_set
     sta     (bms_ptr),y
 
@@ -252,7 +255,7 @@
 
     ldy     #bms_struct::set ; Y is the offset of the bank id in the bms_struct structure
 
- 
+
  ;   clc
     ;adc     bms_tmp2 ; Add the number of banks to the bank id
     ;tay
@@ -301,6 +304,45 @@
     bne     @L3
 
 @done:
+    ; Set bank signature pointer
+    lda     #<($c000 + BMS_OFFSET_SIGNATURE)
+    sta     BANK_SIGNATURE_PTR_OFFSET
+
+    lda     #>($c000 + BMS_OFFSET_SIGNATURE)
+    sta     BANK_SIGNATURE_PTR_OFFSET + 1
+
+    ; Set irq
+    lda     #<IRQVECTOR ; Mode : set bms irq handler
+    sta     $fffe
+
+    lda     #>IRQVECTOR ; Mode : set bms irq handler
+    sta     $ffff
+
+    lda     #$05 ; Mode : set bms irq handler
+    sta     $fff0
+
+    lda     #>$c000
+    sta     $fffd
+    sta     $fffb
+
+    lda     #<$c000
+    sta     $fffa
+    sta     $fffc
+
+
+    ;.sizeof(bms_struct)
+    ; Now store the bms_struct into the bank in order to found it back later
+    ; Bank must have a name (with bms_set_name) before using it
+    ldy     #$00
+@store_loop:
+    lda     (bms_ptr),y
+    sta     $c000 + BMS_OFFSET_STRUCT_STORE_INTO_BANK,y
+    iny
+    cpy     #.sizeof(bms_struct)
+    bne     @store_loop
+
+    ; Store bms structure bms_ptr
+
     jsr     bms_bank_restore_state
 
     ; Compute boundaries
@@ -411,9 +453,6 @@
     sta     (bms_ptr),y
 .endif
 
-
-
-
 @inc_number_of_banks:
     ; Inc number_of_bankds
     ldy     #bms_struct::number_of_banks
@@ -422,6 +461,7 @@
     inx
     txa
     sta     (bms_ptr),y
+
 
 
     lda     #$01 ; Success

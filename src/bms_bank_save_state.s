@@ -1,21 +1,22 @@
 .export bms_bank_save_state
+
 .include "telestrat.inc"
 
 .proc bms_bank_save_state
     ;;@brief save the state of the bank
-    ;;@modifyMEM_RESB
-    ;;@modifyMEM_TR0
+    ;;@modifyMEM_HRS1
+    ;;@modifyMEM_HRS2
 
     sei
     ; Save
     ldx     $321
-    stx     RESB
+    stx     HRS1
 
     ldx     $343
-    stx     RESB + 1
+    stx     HRS1 + 1
 
     ldx     $342
-    stx     TR0
+    stx     HRS2
 
     rts
 .endproc

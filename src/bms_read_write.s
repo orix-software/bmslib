@@ -2,9 +2,11 @@
 .include "bms.inc"
 
 .export bms_read_write
+.export bms_switch_to_bank
 
 .import bms_bank_save_state
 .import bms_bank_restore_state
+
 
 ; bms_read_write(bms_instance, 5, str_hello, mode);
 .proc bms_read_write
@@ -284,3 +286,31 @@ bms_compute_bank_set:
 
 .endproc
 
+.proc bms_switch_to_bank
+    ;;@brief Switch to bank in bms structure
+    ;;@inputA low byte of bms structure pointer
+    ;;@inputX high byte of bms structure pointer
+    ;;@inputY bank number to switch
+    ;;@modifyMEM_RES
+    ;;@modifyMEM_libzp
+    ;;@modifyMEM_libzp+1
+
+    bms_ptr := RES ; 2 bytes
+
+    ; Set the bank number
+    ldy     #bms_struct::current_bank_register
+    lda     (bms_ptr),y
+    sta     $321
+
+    lda     $342
+    ora     #%00100000 ; Set the bank as writable
+    sta     $342 ; Store the writable flag in the bank register
+
+
+    ldy     #bms_struct::current_set ; Y is the offset of the bank id in the bms_struct structure
+    lda     (bms_ptr),y
+    sta     $343
+
+
+    rts
+.endproc
