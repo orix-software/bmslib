@@ -31,54 +31,12 @@
 
     ```
 
-=== "Assembly/ca65"
-
-    ``` ca65
-    .include "bms.inc"
-    ```
-
-
-
-#include <stdio.h>
-#include <conio.h>
-#include <unistd.h>
-#include "bms.h"
-
-int convert_bms_error_into_string(unsigned char errorcode) {
-    printf("Error : ");
-    switch (errorcode) {
-
-        case  BMS_EOK:
-           puts("EOK");
-            /* code */
-           break;
-
-        case BMS_EBANK_FULL:
-            puts("BMS_EBANK_FULL");
-            /* code */
-            break;
-
-        case BMS_CAN_NOT_RUN_INTO_BANK:
-            puts("BMS_CAN_NOT_RUN_INTO_BANK");
-            /* code */
-            break;
-
-        case BMS_LENGTH_REQUESTED_TOO_LONG:
-            puts("BMS_LENGTH_REQUESTED_TOO_LONG");
-            /* code */
-            break;
-
-        default:
-            printf("Error code unknown");
-            break;
-    }
-}
-
 
 ## Full example
 
 === "C"
-int main() {
+    ``` c
+    int main() {
     bms *bms_instance;
     int i;
     off_t length = 640000; // Example length
@@ -166,5 +124,6 @@ int main() {
     bms_free(bms_instance);
 
     // return 0;
-}
+    }
+    ```
 ===

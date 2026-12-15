@@ -4,7 +4,7 @@ path_bmslib = "tests/bms.c"
 
 [package]
 name = "bmslib"
-version = "2025.4"
+version = "2026.4"
 authors = [ "jede",]
 license = ""
 edition = "2018"
@@ -25,16 +25,18 @@ asm_bin_tpl_version = "2024.4"
 asm_rom_tpl_version = "2024.4"
 orixsdk_version = "2023.3.0"
 default_github_action_version = "2024.4"
-default_generatedoc_version = "2025.4"
+default_generatedoc_version = "2026.4.8"
 orix_minimal_kernel_version = "2024.1"
 orix_run_pre_script = "scripts/starting.sub"
 md2hlp = "yes"
 enable_publish = "True"
 enable_build = "True"
 rom_compatible = "False"
+lib = "True"
+web_doc_command = "mkdocs build"
+mike_management = "False"
 
 [dependencies]
-orixsdk = "2023.3"
 
 [dynamiclibs]
 

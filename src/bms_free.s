@@ -5,8 +5,10 @@
 
 .include "SDK_memory.mac"
 
-.import bms_bank_save_state
-.import bms_bank_restore_state
+.import bms_ram_init
+.import bms_ram_select
+.import bms_ram_copy
+.import bms_ram_staging
 
 .proc bms_free
     ;;@brief Free bms struct and liberate banks
@@ -16,6 +18,8 @@
     ;;@modifyMEM_libzp+2
     ;;@modifyMEM_libzp+4
     ;;@modifyMEM_libzp+5
+    ;;@modifyMEM_libzp+6 to libzp+11 (bank access stub)
+    ;;@note Can be called from a ROM
     ;;@```asm
     ;;@` lda bms_ptr
     ;;@` ldx bms_ptr + 1
@@ -34,6 +38,19 @@
     ; A and X contains the ptr to the bms structure
     sta     bms_ptr
     stx     bms_ptr + 1
+
+    jsr     bms_ram_init ; A & X : bms struct
+
+    ; Staging buffer : "Free" string followed by the bank type ($00)
+    ldx     #$00
+    ldy     #BMS_RAM_STUB_SIZE
+@copy_str:
+    lda     bms_str_free,x
+    sta     (bms_ram_ptr),y
+    iny
+    inx
+    cpx     #bms_str_free_end - bms_str_free
+    bne     @copy_str
 
     ; Get the number of bank
     ldy     #bms_struct::number_of_banks ; A is the offset of the number of banks in the bms_struct structure
@@ -72,36 +89,43 @@
     rts
 
 clear_bank:
-    jsr     bms_bank_save_state
-    sta     $321
-
-    lda     $342
-    ora     #%00100000 ; Set the bank as writable
-    sta     $342 ; Store the writable flag in the bank register
-
-    ldy     #bms_struct::set ; Y is the offset of the bank id in the bms_struct structure
+    ; A : $321 register of the bank
+    ; The bank is never switched by this code (see bms_ram.s)
+    pha
+    lda     #bms_struct::set
+    clc
+    adc     bms_tmp3
+    tay
     lda     (bms_ptr),y
-    sta     $343
+    tax
+    pla
+    jsr     bms_ram_select
 
-    lda     #$00
-    sta     $fff0
-
-
+    ; Bank type : $00 (free)
+    lda     #bms_bank_type_free - bms_str_free ; bms_ram_src := staging buffer + bank type
     ldx     #$00
+    jsr     bms_ram_staging
+    lda     #<$fff0
+    sta     bms_ram_dst
+    lda     #>$fff0
+    sta     bms_ram_dst + 1
+    ldx     #$01
+    jsr     bms_ram_copy
 
-@L3:
-    lda     @bms_str_free,x
-    sta     $c000 + BMS_MAX_SIZE_PER_BANK,x
-    beq     @done
-    inx
-    bne     @L3
+    lda     #$00 ; bms_ram_src := staging buffer ("Free")
+    tax
+    jsr     bms_ram_staging
+    lda     #<($c000 + BMS_MAX_SIZE_PER_BANK)
+    sta     bms_ram_dst
+    lda     #>($c000 + BMS_MAX_SIZE_PER_BANK)
+    sta     bms_ram_dst + 1
+    ldx     #bms_bank_type_free - bms_str_free
+    jmp     bms_ram_copy
 
-@done:
-
-    jsr     bms_bank_restore_state
-    rts
-
-@bms_str_free:
+bms_str_free:
     .asciiz "Free"
+bms_bank_type_free:
+    .byte   $00 ; Bank type (free)
+bms_str_free_end:
 
 .endproc

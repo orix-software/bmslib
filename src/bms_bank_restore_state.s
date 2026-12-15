@@ -3,16 +3,15 @@
 
 .proc bms_bank_restore_state
     ;;@brief restore the state of the bank
-    ;;@modifyMEM_RESB
-    ;;@modifyMEM_TR0
+    ;;@note Can not be used from a ROM if a RAM bank is switched (the ROM disappears) : bmslib uses a stub in main RAM (bms_ram.s)
 
-    ldx     RESB
+    ldx     HRS1
     stx     $321
 
-    ldx     RESB + 1
+    ldx     HRS1 + 1
     stx     $343
 
-    ldx     TR0
+    ldx     HRS2
     stx     $342
 
     cli

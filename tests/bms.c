@@ -38,45 +38,48 @@ int convert_bms_error_into_string(unsigned char errorcode) {
 
 int main() {
     bms *bms_instance;
+    bms *bms_instance_test_open;
     int i;
     off_t length = 640000; // Example length
     char *str_hello = "Hello World";
     unsigned char *verify = "XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX";
+    unsigned char assemb[] = {0xa9, 0x41, 0x8d, 0x80, 0xbb, 0x60};
     // Create a new bms instance
     //memset(verify, 'A', sizeof(verify));
     // for (i = 0; i < 16501; i++) {
     //     verify[i] = 'A';
     // }
 
-    printf("Creating bms instance with length %ld....\n", length);
-    bms_instance = bms_create(length, FLAG_PROT_READ_WRITE);
-    if (bms_instance == NULL) {
-        printf("Failed to create bms instance\n");
-        convert_bms_error_into_string(bms_error());
+    // printf("Creating bms instance with length %ld....\n", length);
+    // bms_instance = bms_create(length, FLAG_PROT_READ_WRITE);
+    // if (bms_instance == NULL) {
+    //     printf("Failed to create bms instance\n");
+    //     convert_bms_error_into_string(bms_error());
 
-    }
-    else {
-        // If we can allocate more than 16 bits, it should not work in that
-        printf("bms instance created successfully, it's an error.\n");
-        convert_bms_error_into_string(bms_error());
-        return 1;
-    }
+    // }
+    // else {
+    //     // If we can allocate more than 16 bits, it should not work in that
+    //     printf("bms instance created successfully, it's an error.\n");
+    //     convert_bms_error_into_string(bms_error());
+    //     return 1;
+    // }
 
-    length = 64000;
-    printf("Creating bms instance with length %ld....\n", length);
-    bms_instance = bms_create(length, FLAG_PROT_READ_WRITE);
-    if (bms_instance == NULL) {
-        convert_bms_error_into_string(bms_error());
-    }
-    else {
-        printf("bms instance created successfully, it's an error.\n");
-        convert_bms_error_into_string(bms_error());
-        return 1;
-    }
+    // length = 64000;
+    // printf("Creating bms instance with length %ld....\n", length);
+    // bms_instance = bms_create(length, FLAG_PROT_READ_WRITE);
+    // if (bms_instance == NULL) {
+    //     convert_bms_error_into_string(bms_error());
+    // }
+    // else {
+    //     printf("bms instance created successfully, it's an error.\n");
+    //     convert_bms_error_into_string(bms_error());
+    //     return 1;
+    // }
 
     length = 6400;
     printf("Creating bms instance with length %ld....\n", length);
     bms_instance = bms_create(length, FLAG_PROT_READ_WRITE);
+
     if (bms_instance == NULL) {
         printf("bms instance did not created successfully, it's an error.\n");
         convert_bms_error_into_string(bms_error());
@@ -92,6 +95,9 @@ int main() {
         bms_free(bms_instance);
         return 1;
     }
+
+    // setting bank name
+    bms_set_name(bms_instance, "BMS");
 
     // Bank %d: set=%d, bank_register=%d,
     puts("+-------------------------------------+");
@@ -121,7 +127,30 @@ int main() {
     bms_read_write(bms_instance, 8, verify, BMS_READ_MODE);
     printf("Verify : %s\n", verify);
     // // // Free the bms instance
-    bms_free(bms_instance);
 
-    // return 0;
+    // Copy assemb which contains (displays A at the first linbe)
+    // lda #$41
+    // sta $bb80
+    // rts
+    bms_seek(bms_instance, 0, BMS_SEEK_SET);
+    bms_read_write(bms_instance, 6, assemb, BMS_WRITE_MODE);
+
+
+    bms_execute(bms_instance, 0);
+
+
+    bms_instance_test_open = bms_open("BMS");
+    if (bms_instance_test_open == NULL)
+    {
+        printf("Error impossible to attach OK\n");
+    }
+    else
+    {
+        printf("Attached  : BMS\n");
+    }
+
+   // bms_free(bms_instance);
+
+    return 0;
 }
+
