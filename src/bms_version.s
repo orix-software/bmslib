@@ -7,7 +7,7 @@
     ; The version is stored as a string in the data section.
     ;;@brief returns version
     ; Return from the function
-    lda    #BMS_VERSION_2025_4
+    lda    #BMS_VERSION_2026_4
     rts
 .endproc
 

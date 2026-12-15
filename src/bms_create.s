@@ -9,8 +9,19 @@
 .export bms_create
 .export bms_error_var
 
-.import bms_bank_save_state
-.import bms_bank_restore_state
+.import bms_ram_init
+.import bms_ram_select
+.import bms_ram_copy
+.import bms_ram_staging
+
+.proc bank_header
+    .word   $c000 + BMS_OFFSET_SIGNATURE ; $FFF8 : bank signature pointer
+    .word   $c000                        ; $FFFA : NMI
+    .word   $c000                        ; $FFFC : RESET
+    .word   IRQVECTOR                    ; $FFFE : IRQ
+.endproc
+
+.assert BANK_SIGNATURE_PTR_OFFSET = $fff8, error, "bank_header must be stored at $FFF8"
 
 .proc bms_create
     ;;@brief Create slots for bank memory system. Returns NULL and store error, if something is wrong, or returns struct ptr if success
@@ -26,6 +37,8 @@
     ;;@modifyMEM_TR2 ; From xmalloc
     ;;@returnsA the low ptr for bms struct it returns null ($00 in A and X)
     ;;@returnsX the low ptr for bms struct it returns null ($00 in A and X)
+    ;;@modifyMEM_libzp+6 to libzp+11 (bank access stub)
+    ;;@note Can be called from a ROM (the ROM must have a BSS segment in RAM, 1 byte)
     ;;@note Use "BMS_CREATE length0_to_15, length16_to_31, flags" macro in 'include/bms.mac'
     ;;@```asm
     ;;@` lda #FLAG_PROT_READ_WRITE
@@ -65,15 +78,8 @@
     bne     @returnNULL_length_too_long
 
 @continue_15_to_0:
-    ; test if we run into a bank
-    lda     bms_create
-    cmp     #>$c000
-    bcc     @not_into_bank
-    lda     #BMS_CAN_NOT_RUN_INTO_BANK
-    sta     bms_error_var ; Store the error code in the bms_error_var
-    lda     #$00
-    ldx     #$00
-    rts
+    ; bmslib can run from a ROM (bank) : banks are accessed with a stub in main RAM (see bms_ram.s)
+    beq     @not_into_bank ; Always (A = 0)
 
 @returnNULL_length_too_long:
     lda     #BMS_LENGTH_REQUESTED_TOO_LONG
@@ -93,7 +99,7 @@
     ; X (low) and Y (high) : length
     ; Malloc uses TR7 only
     ; $d0E2
-    malloc #.sizeof(bms_struct) ; Allocate memory for the bms_struct structure (xmalloc uses TR6 & TR7)
+    malloc #BMS_STRUCT_ALLOC_SIZE ; Allocate memory for the bms_struct structure and the bank access stub (xmalloc uses TR7)
 
     cmp     #$00
     bne     @not_null
@@ -179,6 +185,32 @@
     ldy     #bms_struct::current_set
     sta     (bms_ptr),y
 
+    ; Now store the complete bms_struct into the first bank in order to found it back later (bms_open)
+    ; Bank must have a name (with bms_set_name) before using it
+    ldy     #bms_struct::number_of_banks
+    lda     (bms_ptr),y
+    beq     @no_bank ; Length 0 : no bank allocated (and the stub is not installed)
+
+    ldy     #bms_struct::set
+    lda     (bms_ptr),y
+    tax
+    ldy     #bms_struct::bank_register
+    lda     (bms_ptr),y
+    jsr     bms_ram_select
+
+    lda     bms_ptr
+    sta     bms_ram_src
+    lda     bms_ptr + 1
+    sta     bms_ram_src + 1
+
+    lda     #<($c000 + BMS_OFFSET_STRUCT_STORE_INTO_BANK)
+    sta     bms_ram_dst
+    lda     #>($c000 + BMS_OFFSET_STRUCT_STORE_INTO_BANK)
+    sta     bms_ram_dst + 1
+    ldx     #.sizeof(bms_struct)
+    jsr     bms_ram_copy
+
+@no_bank:
     lda     #BMS_EOK
     sta     bms_error_var ; Store the error code in the bms_error_var
 
@@ -189,6 +221,7 @@
 @error_no_bank_available:
     mfree (bms_ptr) ; Free the allocated memory
     lda     #BMS_EBANK_FULL
+    sta     bms_error_var ; Store the error code in the bms_error_var
     lda     #$00     ; Return null
     tax
     rts
@@ -271,79 +304,50 @@
     lda     bms_tmp1 ; Load the bank id from the RES register
     sta     (bms_ptr),y ; Store the bank id in the bms_struct structure
 
-    ; store the signature
+    ; Install the bank access stub and select the bank : the bank is never switched by this code
+    ; because it disappears if it runs from a ROM (see bms_ram.s)
+    lda     bms_ptr
+    ldx     bms_ptr + 1
+    jsr     bms_ram_init
 
-    jsr     bms_bank_save_state
-
-    sta     $321
-
-    lda     $342
-    ora     #%00100000 ; Set the bank as writable
-    sta     $342 ; Store the writable flag in the bank register
-
-    ldy     #bms_struct::set ; Y is the offset of the bank id in the bms_struct structure
+    ldy     #bms_struct::set
     lda     (bms_ptr),y
-    sta     $343
+    tax
+    lda     bms_tmp1 ; $321 register
+    jsr     bms_ram_select
 
-
-    lda     #$02
-    sta     $fff0
-
-    lda     #<($c000 + BMS_MAX_SIZE_PER_BANK)
-    sta     $fff8
-    lda     #>($c000 + BMS_MAX_SIZE_PER_BANK)
-    sta     $fff9
-
-    ldx     #$00
-
+    ; Bank header ($FFF8-$FFFF) : signature pointer, NMI, RESET and IRQ vectors
+    ldx     #.sizeof(bank_header) - 1
+    ldy     #BMS_RAM_STUB_SIZE + .sizeof(bank_header) - 1
 @L3:
-    lda     bms_str,x
-    sta     $c000 + BMS_MAX_SIZE_PER_BANK,x
-    beq     @done
-    inx
-    bne     @L3
+    lda     bank_header,x
+    sta     (bms_ram_ptr),y
+    dey
+    dex
+    bpl     @L3
 
-@done:
-    ; Set bank signature pointer
-    lda     #<($c000 + BMS_OFFSET_SIGNATURE)
-    sta     BANK_SIGNATURE_PTR_OFFSET
+    lda     #$00 ; bms_ram_src := staging buffer
+    tax
+    jsr     bms_ram_staging
 
-    lda     #>($c000 + BMS_OFFSET_SIGNATURE)
-    sta     BANK_SIGNATURE_PTR_OFFSET + 1
+    lda     #<BANK_SIGNATURE_PTR_OFFSET
+    sta     bms_ram_dst
+    lda     #>BANK_SIGNATURE_PTR_OFFSET
+    sta     bms_ram_dst + 1
+    ldx     #.sizeof(bank_header)
+    jsr     bms_ram_copy
 
-    ; Set irq
-    lda     #<IRQVECTOR ; Mode : set bms irq handler
-    sta     $fffe
+    ; Bank type : bms and kernel module
+    lda     #BANK_TYPE_MODULE_BMS
+    ldy     #BMS_RAM_STUB_SIZE
+    sta     (bms_ram_ptr),y
 
-    lda     #>IRQVECTOR ; Mode : set bms irq handler
-    sta     $ffff
-
-    lda     #$05 ; Mode : set bms irq handler
-    sta     $fff0
-
-    lda     #>$c000
-    sta     $fffd
-    sta     $fffb
-
-    lda     #<$c000
-    sta     $fffa
-    sta     $fffc
-
-
-    ;.sizeof(bms_struct)
-    ; Now store the bms_struct into the bank in order to found it back later
-    ; Bank must have a name (with bms_set_name) before using it
-    ldy     #$00
-@store_loop:
-    lda     (bms_ptr),y
-    sta     $c000 + BMS_OFFSET_STRUCT_STORE_INTO_BANK,y
-    iny
-    cpy     #.sizeof(bms_struct)
-    bne     @store_loop
-
-    ; Store bms structure bms_ptr
-
-    jsr     bms_bank_restore_state
+    lda     #<$fff0
+    sta     bms_ram_dst
+    lda     #>$fff0
+    sta     bms_ram_dst + 1
+    ldx     #$01
+    jsr     bms_ram_copy
 
     ; Compute boundaries
 
@@ -467,9 +471,9 @@
     lda     #$01 ; Success
     rts
 
-bms_str:
-    .asciiz "Bms usage"
 .endproc
 
+; In BSS : must be in RAM when the lib runs from a ROM
+.segment "BSS"
 bms_error_var:
-    .byte 0
+    .res 1

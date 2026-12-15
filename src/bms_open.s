@@ -1,22 +1,30 @@
 .export bms_open
-.import bms_bank_save_state
-.import bms_bank_restore_state
-.import bms_switch_to_bank
+
+.import bms_ram_init
+.import bms_ram_select
+.import bms_ram_copy
+.import bms_ram_staging
 
 .include "SDK_memory.mac"
 .include "bms.inc"
 .include "telestrat.inc"
 
-
+.define BMS_OPEN_FIRST_BANK $04 ; Banks 4 to 1 are checked
+.define BMS_OPEN_LAST_SET   $07 ; Sets 0 to 6 are checked
 
 .proc bms_open
     ;;@brief Open a bank from bms struct. Return NULL if not found or pointer to bms struct if successful
-    ;;@inputA low byte of the bms struct pointer
-    ;;@inputX high byte of the bms struct pointer
-    ;;@modifyMEM_libzp
-    ;;@modifyMEM_libzp+2
-    ;;@modifyMEM_libzp+4
-    ;;@modifyMEM_libzp+5
+    ;;@inputA low byte of the name pointer
+    ;;@inputX high byte of the name pointer
+    ;;@modifyMEM_RES
+    ;;@modifyMEM_RESB
+    ;;@modifyMEM_TR1
+    ;;@modifyMEM_TR2
+    ;;@modifyMEM_TR7 (xmalloc)
+    ;;@modifyMEM_libzp+6 to libzp+11 (bank access stub)
+    ;;@returnsA low byte of the bms struct pointer (or $00)
+    ;;@returnsX high byte of the bms struct pointer (or $00)
+    ;;@note Can be called from a ROM. The name can be stored in a ROM
     ;;@```asm
     ;;@` lda #<str_name
     ;;@` ldx #>str_name
@@ -25,126 +33,124 @@
     ;;@`str_name:
     ;;@` .asciiz "bms2"
     ;;@```
-    ;;@explain Here
 
-    ; Looking for $05 type  at offset $fff0
-    bms_ptr := RES
+    ; Looking for BANK_TYPE_MODULE_BMS type at offset $fff0 and the signature
+    ; The RAM banks are never switched by this code (it disappears if it runs from a ROM) :
+    ; the bank header and the signature are copied into the staging buffer with the stub (see bms_ram.s)
 
-    sta     RES
-    stx     RES + 1
+    name_ptr     := RES  ; 2 bytes
+    bms_ptr      := RESB ; 2 bytes
+    current_bank := TR1  ; 1 byte
+    current_set  := TR2  ; 1 byte
 
-    lda     #$04 ; Bank
-    sta     TR1
+    ; Save the name pointer during the kernel call
+    pha
+    txa
+    pha
 
-    lda     #$00 ; Set
-    sta     TR2
+    malloc  #BMS_STRUCT_ALLOC_SIZE ; Allocate memory for the bms_struct structure and the stub (xmalloc uses TR7)
+    sta     bms_ptr
+    sty     bms_ptr + 1
 
-    jsr     bms_bank_save_state
+    pla
+    sta     name_ptr + 1
+    pla
+    sta     name_ptr
 
-    ; Set the bank number
-@search_into_next_bank:
-    jsr     switch_to_next_bank
-    cmp     #$00
-    beq     @not_found
-
-    lda    $fff0
-    cmp    #$05
-    bne    @search_into_next_bank
-
-    ; At this step, we found the type of the bank, let's find the signature
-    lda     BANK_SIGNATURE_PTR_OFFSET
-    sta     TR3
-    lda     BANK_SIGNATURE_PTR_OFFSET + 1
-    sta     TR4
-
-    ldy     #$00
-@loop_compare_signature:
-    lda     (RES),y
-    beq     @seems_to_be_found
-    cmp     (TR3),y
-    bne     @search_into_next_bank
-    iny
-    bne     @loop_compare_signature
-
-@seems_to_be_found:
-    lda     (TR3),y
-    bne     @loop_compare_signature
-
-    ldy     #$00
-
-@store_loop:
-    lda     $c000 + BMS_OFFSET_STRUCT_STORE_INTO_BANK,y
-    sta     (bms_ptr),y
-    iny
-    cpy     #.sizeof(bms_struct)
-    bne     @store_loop
-
-    jsr     bms_bank_restore_state
-
-    ; Found the bank, restore state
-    malloc #.sizeof(bms_struct) ; Allocate memory for the bms_struct structure (xmalloc uses TR6 & TR7)
-
-    cmp     #$00
+    lda     bms_ptr
+    ora     bms_ptr + 1
     bne     @not_null
-    cpy     #$00
-    bne     @not_null
-    ldx     #$00
+    tax
     ; return null (X is for C)
     rts
 
 @not_null:
-    sta     bms_ptr     ; Store the pointer to the allocated memory in tmp_ptr
-    sty     bms_ptr + 1 ; Store the pointer to the allocated memory in tmp_ptr+1
-
-    ; Let's fill the structure
-
-
-nop
-
-
     lda     bms_ptr
     ldx     bms_ptr + 1
+    jsr     bms_ram_init
 
-    rts
+    lda     #$00 ; Set
+    sta     current_set
 
-@not_found:
-    jsr     bms_bank_restore_state
+@search_into_next_set:
+    lda     #BMS_OPEN_FIRST_BANK
+    sta     current_bank
+
+@search_into_next_bank:
+    lda     current_bank
+    ldx     current_set
+    jsr     bms_ram_select
+
+    ; Copy $FFF0-$FFF9 of the bank into the staging buffer (type and signature pointer)
+    lda     #<$fff0
+    sta     bms_ram_src
+    lda     #>$fff0
+    sta     bms_ram_src + 1
+    lda     #$00
+    ldx     #$02 ; bms_ram_dst := staging buffer
+    jsr     bms_ram_staging
+    ldx     #BANK_SIGNATURE_PTR_OFFSET + 2 - $fff0
+    jsr     bms_ram_copy
+
+    ldy     #BMS_RAM_STUB_SIZE
+    lda     (bms_ram_ptr),y
+    cmp     #BANK_TYPE_MODULE_BMS
+    bne     @next_bank
+
+    ; At this step, we found the type of the bank, let's get the signature
+    ldy     #BMS_RAM_STUB_SIZE + BANK_SIGNATURE_PTR_OFFSET - $fff0
+    lda     (bms_ram_ptr),y
+    sta     bms_ram_src
+    iny
+    lda     (bms_ram_ptr),y
+    sta     bms_ram_src + 1
+    ldx     #BMS_SIGNATURE_MAX_LENGTH + 1
+    jsr     bms_ram_copy
+
+    lda     #$00 ; bms_ram_src := staging buffer (signature)
+    tax
+    jsr     bms_ram_staging
+
+    ldy     #$00
+@loop_compare_signature:
+    lda     (name_ptr),y
+    cmp     (bms_ram_src),y
+    bne     @next_bank
+    cmp     #$00
+    beq     @found
+    iny
+    cpy     #BMS_SIGNATURE_MAX_LENGTH + 1
+    bne     @loop_compare_signature
+
+@next_bank:
+    dec     current_bank
+    bne     @search_into_next_bank
+
+    inc     current_set
+    lda     current_set
+    cmp     #BMS_OPEN_LAST_SET
+    bne     @search_into_next_set
+
+    ; Not found
+    mfree   (bms_ptr)
     lda     #$00
     ldx     #$00
     rts
 
+@found:
+    ; Copy the bms_struct stored into the bank
+    lda     #<($c000 + BMS_OFFSET_STRUCT_STORE_INTO_BANK)
+    sta     bms_ram_src
+    lda     #>($c000 + BMS_OFFSET_STRUCT_STORE_INTO_BANK)
+    sta     bms_ram_src + 1
+    lda     bms_ptr
+    sta     bms_ram_dst
+    lda     bms_ptr + 1
+    sta     bms_ram_dst + 1
+    ldx     #.sizeof(bms_struct)
+    jsr     bms_ram_copy
 
-switch_to_next_bank:
-
-
-    lda     TR2
-    sta     $343
-
-    lda     TR1
-    cmp     #$00
-    bne     @no_inc_set
-
-    inc     TR2
-    lda     #$04
-    sta     TR1
-
-    lda     TR2
-    cmp     #$07
-    beq     @all_parsed
-
-@no_inc_set:
-    sta     $321
-    dec     TR1
-
-    lda     $342
-    ora     #%00100000 ; Set the bank as writable
-    sta     $342 ; Store the writable flag in the bank register
-
-    lda     #$01
+    lda     bms_ptr
+    ldx     bms_ptr + 1
     rts
-
-@all_parsed:
-    lda     #$00
-    rts
-
 .endproc

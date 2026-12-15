@@ -1,4 +1,6 @@
 #define BMS_VERSION_2025_4 $00
+#define BMS_VERSION_2026_2 0x01 // bmslib can be called from a ROM (bank) since v2026.2
+#define BMS_VERSION_2026_4 0x02 // bmslib can be called from a ROM (bank) since v2026.4
 
 #define FLAG_PROT_READ_ONLY  0x00 // On peut lire le contenu de la zone mémoire.
 #define FLAG_PROT_READ_WRITE 0x01 //
