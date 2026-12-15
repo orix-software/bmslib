@@ -1,5 +1,6 @@
 .define BMS_VERSION_2025_4 $00
 .define BMS_VERSION_2026_2 $01 ; bmslib can be called from a ROM (bank) since this version
+.define BMS_VERSION_2026_4 $02
 
 .define BANK_TYPE_MODULE_BMS 16 + 4
 
@@ -24,7 +25,7 @@
 .define BANK_SIGNATURE_PTR_OFFSET $fff8 ; Offset of the bank signature pointer in the bank header
 
 BMS_VERSION:
-    .asciiz "2026.2"
+    .asciiz "2026.4"
 
 
 .define BMS_SEEK_CUR        0
