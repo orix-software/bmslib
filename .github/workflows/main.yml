@@ -206,6 +206,11 @@ jobs:
             export BPM_PUBLISH_KEY=${{ secrets.hash}}
             export PATH=$PATH:../bpm/src/:${GITHUB_WORKSPACE}/cc65/bin
             echo branch ${{ github.ref_name }} $BRANCH_NAME
+            # zx02 is needed by bpm publish to build the .orx package (not available with apt)
+            git clone --depth 1 https://github.com/dmsc/zx02.git ../zx02
+            make -C ../zx02
+            export PATH=$PATH:$(realpath ../zx02/build)
+            which zx02
 
             if [ "$BRANCH_NAME" = "main" ]; then bpm publish --official; else bpm publish --alpha; fi
           fi
